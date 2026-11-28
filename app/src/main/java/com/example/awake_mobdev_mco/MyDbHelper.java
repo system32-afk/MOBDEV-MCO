@@ -22,12 +22,15 @@ public class MyDbHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
 
         sqLiteDatabase.execSQL(DbReferences.CREATE_CHALLENGE_COMPLETION_TABLE);
+        sqLiteDatabase.execSQL(DbReferences.CREATE_ALARMS_TABLE);
+
     }
 
     // Called when a new version of the DB is present; hence, an "upgrade" to a newer version
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         db.execSQL("DROP TABLE IF EXISTS " + DbReferences.TABLE_CHALLENGE_COMPLETION);
+        db.execSQL("DROP TABLE IF EXISTS alarms_tbl");
         onCreate(db);
     }
 
@@ -37,6 +40,53 @@ public class MyDbHelper extends SQLiteOpenHelper {
         }
 
         return instance;
+    }
+
+    public synchronized long insertAlarm(alarm a) {
+        ContentValues values = new ContentValues();
+        values.put("time", a.getTime());
+        values.put("dayPart", a.getDayPart());
+        values.put("days", a.getDaysAsString());
+        values.put("method", a.getMethod());
+        values.put("isDailyChallenge", a.isDailyChallenge() ? 1 : 0);
+        values.put("ringtone", a.getSound());
+        values.put("isEnabled", a.isEnabled() ? 1 : 0);
+
+        long id = getWritableDatabase().insert("alarms_tbl", null, values);
+        a.setId(id);
+        return id;
+    }
+
+    public synchronized java.util.ArrayList<alarm> getAllAlarms() {
+        java.util.ArrayList<alarm> list = new java.util.ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM alarms_tbl ORDER BY alarmID DESC", null)) {
+            while (c.moveToNext()) {
+                String daysStr = c.getString(c.getColumnIndexOrThrow("days"));
+                java.util.ArrayList<String> daysList = new java.util.ArrayList<>();
+                if (daysStr != null && !daysStr.isEmpty() && !"Once".equals(daysStr)) {
+                    java.util.Collections.addAll(daysList, daysStr.split(","));
+                }
+
+                list.add(new alarm(
+                        c.getLong(c.getColumnIndexOrThrow("alarmID")),
+                        c.getString(c.getColumnIndexOrThrow("time")),
+                        c.getString(c.getColumnIndexOrThrow("dayPart")),
+                        daysList,
+                        c.getString(c.getColumnIndexOrThrow("method")),
+                        c.getInt(c.getColumnIndexOrThrow("isDailyChallenge")) == 1,
+                        c.getString(c.getColumnIndexOrThrow("ringtone")),
+                        c.getInt(c.getColumnIndexOrThrow("isEnabled")) == 1
+                ));
+            }
+        }
+        return list;
+    }
+
+    // Toggle an alarm ON/OFF from your alarms list screen
+    public synchronized void updateAlarmEnabled(long alarmId, boolean enabled) {
+        ContentValues values = new ContentValues();
+        values.put("isEnabled", enabled ? 1 : 0);
+        getWritableDatabase().update("alarms_tbl", values, "alarmID = ?", new String[]{String.valueOf(alarmId)});
     }
 
 //    public ArrayList<alarm> getAllContactsDefault() {
@@ -159,7 +209,7 @@ public class MyDbHelper extends SQLiteOpenHelper {
         }
     }
     private final class DbReferences {
-        public static final int DATABASE_VERSION = 1;
+        public static final int DATABASE_VERSION = 3;
         public static final String DATABASE_NAME = "awake_db.db";
 //    public static final String CREATE_TABLE_STATEMENT =
 //
@@ -175,12 +225,13 @@ public class MyDbHelper extends SQLiteOpenHelper {
         private static final String CREATE_ALARMS_TABLE =
                 "CREATE TABLE IF NOT EXISTS alarms_tbl (" +
                         "alarmID INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                        "time TEXT, " +
-                        "dayID INTEGER, " +
-                        "methodID INTEGER, " +
-                        "isDailyChallenge INTEGER, " +
-                        "FOREIGN KEY (dayID) REFERENCES days_tbl(dayID), " +
-                        "FOREIGN KEY (methodID) REFERENCES methods_tbl(methodID))";
+                        "time TEXT NOT NULL, " +
+                        "dayPart TEXT NOT NULL, " +
+                        "days TEXT, " +
+                        "method TEXT NOT NULL, " +
+                        "isDailyChallenge INTEGER NOT NULL, " +
+                        "ringtone TEXT, " +
+                        "isEnabled INTEGER NOT NULL DEFAULT 1)";
 
     private static final String CREATE_DAYS_TABLE =
             "CREATE TABLE IF NOT EXISTS " + "days_tbl" + " (" +

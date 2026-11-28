@@ -59,7 +59,7 @@ public class activity_today extends AppCompatActivity {
         findViewById(R.id.cardMind).setOnClickListener(v -> {
             Intent intent = new Intent(
                     activity_today.this,
-                    DailyMath.class
+                    activity_daily_math.class
             );
             startActivity(intent);
         });

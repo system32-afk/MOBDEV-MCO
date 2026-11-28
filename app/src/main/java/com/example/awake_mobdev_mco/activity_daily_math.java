@@ -15,13 +15,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import org.w3c.dom.Text;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class DailyMath extends AppCompatActivity {
+public class activity_daily_math extends AppCompatActivity {
 
     private List<mathProblem> problemList;
     private TextView probNumTv;
@@ -40,6 +38,10 @@ public class DailyMath extends AppCompatActivity {
         }
 
     }
+
+    private boolean isComplete = false;
+    MyDbHelper dbHelper = new MyDbHelper(this);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -97,9 +99,11 @@ public class DailyMath extends AppCompatActivity {
                         if (questionIndex < problemList.size()){
                             loadCurrentQuestion(problemTv, answerField);
                             Toast.makeText(this, "Correct!", Toast.LENGTH_SHORT).show();
-                        }
-                        else{
-                            Intent intent = new Intent (DailyMath.this, activity_shake_challenge.class);
+                        }else {
+
+                            MyDbHelper.getInstance(this).recordChallenge("MATH");
+
+                            Intent intent = new Intent (activity_daily_math.this, activity_shake_challenge.class);
                             startActivity(intent);
                         }
                     } else{
@@ -137,6 +141,16 @@ public class DailyMath extends AppCompatActivity {
         }else {
             Toast.makeText(this, "You have answered all the questions!", Toast.LENGTH_SHORT).show();
         }
+    }
+    private void completeChallenge(){
+        isComplete = true;
+        dbHelper.recordChallenge("MATH"); //RECORD TO DATABASE
+        dbHelper.logChallengeCompletions();
+
+        Intent intent = new Intent(activity_daily_math.this, activity_shake_challenge.class);
+
+        startActivity(intent);
+        finish();
     }
 
 }

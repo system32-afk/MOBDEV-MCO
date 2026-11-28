@@ -6,7 +6,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#14163A"
-    tools:context=".DailyMath">
+    tools:context=".activity_daily_math">
 
     <ImageButton
         android:id="@+id/backBtn"

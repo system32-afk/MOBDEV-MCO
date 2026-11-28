@@ -4,7 +4,6 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.Toast;
 
@@ -38,7 +37,7 @@ public class activity_search_object extends AppCompatActivity {
         takePicBtn = findViewById(R.id.takePicBtn);
 
         takePicBtn.setOnClickListener(v -> {
-            Intent intent = new Intent(activity_search_object.this, DailyMath.class); //CHANGE THIS IF NAGAWA NA NI THEO PART NIYA
+            Intent intent = new Intent(activity_search_object.this, activity_daily_math.class); //CHANGE THIS IF NAGAWA NA NI THEO PART NIYA
             startActivity(intent);
         });
 

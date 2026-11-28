@@ -43,7 +43,7 @@
         <!-- Challenges -->
         <activity android:name=".activity_search_object" android:exported="false" />
         <activity android:name=".activity_shake_challenge" android:exported="false" />
-        <activity android:name=".DailyMath" android:exported="false" />
+        <activity android:name=".activity_daily_math" android:exported="false" />
         <activity
             android:name=".activity_daily_walk"
             android:exported="false"
