@@ -1,7 +1,11 @@
 package com.example.awake_mobdev_mco;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,6 +16,7 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 
 public class myAdapter extends RecyclerView.Adapter<myViewHolder> {
     private ArrayList<alarm> data;
@@ -32,6 +37,8 @@ public class myAdapter extends RecyclerView.Adapter<myViewHolder> {
     }
 
     public void onBindViewHolder(@NonNull myViewHolder holder, int position) {
+        alarm currentAlarm = data.get(position);
+
         holder.setDays(data.get(position).getDays().toString());
         holder.setTime(data.get(position).getTime());
 
@@ -43,8 +50,17 @@ public class myAdapter extends RecyclerView.Adapter<myViewHolder> {
             int pos = holder.getBindingAdapterPosition();
             if (pos == RecyclerView.NO_POSITION) return;
 
-            data.get(pos).setEnabled(isChecked);
+            alarm item = data.get(pos);
+            item.setEnabled(isChecked);
             applySwitchColors(holder, isChecked);
+
+            MyDbHelper.getInstance(context).updateAlarmEnabled(item.getId(), isChecked);
+
+            if (isChecked){
+                scheduleAlarm(item);
+            }else {
+                cancelAlarm(item);
+            }
         });
 
         holder.itemView.setOnClickListener(v -> {
@@ -53,6 +69,65 @@ public class myAdapter extends RecyclerView.Adapter<myViewHolder> {
                 listener.onItemClick(data.get(pos), pos);
             }
         });
+    }
+    private void scheduleAlarm(alarm item) {
+        String[] parts = item.getTime().split(":");
+        int hour12 = Integer.parseInt(parts[0]);
+        int minute = Integer.parseInt(parts[1]);
+
+        int hour24 = hour12 % 12;
+        if ("PM".equals(item.getDayPart())) {
+            hour24 += 12;
+        }
+
+        Calendar calendar = Calendar.getInstance();
+        calendar.set(Calendar.HOUR_OF_DAY, hour24);
+        calendar.set(Calendar.MINUTE, minute);
+        calendar.set(Calendar.SECOND, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
+
+        if (calendar.getTimeInMillis() <= System.currentTimeMillis()) {
+            calendar.add(Calendar.DAY_OF_YEAR, 1);
+        }
+
+        Intent intent = new Intent(context, AlarmReceiver.class);
+        intent.putExtra("ALARM_ID", item.getId());
+        intent.putExtra("ALARM_TIME", item.getTime());
+        intent.putExtra("DAY_PART", item.getDayPart());
+        intent.putExtra("METHOD", item.getMethod());
+        intent.putExtra("RINGTONE", item.getSound());
+        intent.putExtra("DAILY_CHALLENGE", item.isDailyChallenge());
+
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                (int) item.getId(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.getTimeInMillis(), pendingIntent);
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, calendar.getTimeInMillis(), pendingIntent);
+            }
+        }
+    }
+
+    private void cancelAlarm(alarm item) {
+        Intent intent = new Intent(context, AlarmReceiver.class);
+        PendingIntent pendingIntent = PendingIntent.getBroadcast(
+                context,
+                (int) item.getId(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager != null) {
+            alarmManager.cancel(pendingIntent);
+        }
     }
 
     public int getItemCount() {

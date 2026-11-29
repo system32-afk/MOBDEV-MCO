@@ -233,9 +233,14 @@ public class SetAlarm extends AppCompatActivity {
             calendar.add(Calendar.DAY_OF_YEAR, 1);
         }
 
+        String formattedTime = String.format("%02d:%02d", hour12, minute);
+
         Intent intent = new Intent(this, AlarmReceiver.class);
         intent.putExtra("ALARM_ID", alarmId);
+        intent.putExtra("ALARM_TIME", formattedTime);
+        intent.putExtra("DAY_PART", dayPart);
         intent.putExtra("METHOD", method);
+        intent.putExtra("RINGTONE", selectedRingtone);
         intent.putExtra("DAILY_CHALLENGE", isDailyChallenge);
 
         PendingIntent pendingIntent = PendingIntent.getBroadcast(
