@@ -172,6 +172,7 @@ public class SetAlarm extends AppCompatActivity {
             scheduleSystemAlarm(alarmId, hour12, minute, dayPart, selectedMethod, isDailyChallenge);
 
             Toast.makeText(SetAlarm.this, "Alarm Saved for " + formattedTime + " " + dayPart, Toast.LENGTH_SHORT).show();
+            setResult(RESULT_OK);
             finish();
         });
 

@@ -140,6 +140,7 @@ public class activity_daily_math extends AppCompatActivity {
             }
         }else {
             Toast.makeText(this, "You have answered all the questions!", Toast.LENGTH_SHORT).show();
+            completeChallenge();
         }
     }
     private void completeChallenge(){
