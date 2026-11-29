@@ -80,6 +80,7 @@
             android:background="@drawable/shape_circle_raised" />
 
         <View
+            android:id="@+id/orangeCircle"
             android:layout_width="210dp"
             android:layout_height="210dp"
             android:layout_gravity="center"
@@ -92,7 +93,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="20dp"
         android:gravity="center"
-        android:text="5-day streak · 3 challenges waiting"
+        android:text="3 challenges waiting"
         android:textColor="@color/muted_dark"
         android:textSize="14sp" />
 
