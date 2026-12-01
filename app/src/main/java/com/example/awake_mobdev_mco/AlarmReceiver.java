@@ -1,20 +1,17 @@
 package com.example.awake_mobdev_mco;
 
+import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.media.Ringtone;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
-import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
+
+import java.util.ArrayList;
 
 public class AlarmReceiver extends BroadcastReceiver {
 
@@ -22,12 +19,45 @@ public class AlarmReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        long alarmId = intent.getLongExtra("ALARM_ID", 0);
+        long alarmId = intent.getLongExtra("ALARM_ID", -1);
         String alarmTime = intent.getStringExtra("ALARM_TIME");
         String dayPart = intent.getStringExtra("DAY_PART");
         String method = intent.getStringExtra("METHOD");
         String ringtone = intent.getStringExtra("RINGTONE");
         boolean startChallenges = intent.getBooleanExtra("DAILY_CHALLENGE", false);
+        ArrayList<String> days = intent.getStringArrayListExtra("DAYS");
+
+        MyDbHelper dbHelper = MyDbHelper.getInstance(context);
+
+        if (alarmId > 0) {
+            if (days != null && !days.isEmpty()) {
+                // Repeating alarm: schedule the next selected day of the week
+                if (alarmTime != null && dayPart != null) {
+                    String[] parts = alarmTime.split(":");
+                    int h12 = Integer.parseInt(parts[0]);
+                    int min = Integer.parseInt(parts[1]);
+                    long nextTrigger = SetAlarm.getNextAlarmTimeMillis(h12, min, dayPart, days);
+
+                    PendingIntent nextPi = PendingIntent.getBroadcast(
+                            context,
+                            (int) alarmId,
+                            intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                    );
+                    AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+                    if (am != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !am.canScheduleExactAlarms()) {
+                            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPi);
+                        } else {
+                            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextTrigger, nextPi);
+                        }
+                    }
+                }
+            } else {
+                // One-time alarm ("Once"): disable it in SQLite after it triggers
+                dbHelper.updateAlarmEnabled(alarmId, false);
+            }
+        }
 
         Intent ringingIntent = new Intent(context, activity_alarm_ringing.class);
         ringingIntent.putExtra("ALARM_ID", alarmId);

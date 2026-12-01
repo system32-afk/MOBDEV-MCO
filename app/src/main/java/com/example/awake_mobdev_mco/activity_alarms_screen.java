@@ -72,11 +72,19 @@ public class activity_alarms_screen extends AppCompatActivity {
         adapter.setOnAlarmToggledListener(() -> updateNextAlarmLabel());
 
 
-        //Change alarm
+        //edit alarm
         adapter.setOnItemClickListener((item, position) -> {
             Intent intent = new Intent(activity_alarms_screen.this, SetAlarm.class);
-            intent.putExtra("alarm_id", item.getId());
-            addAlarmLauncher.launch(intent);
+            intent.putExtra("EDIT_MODE", true);
+            intent.putExtra("ALARM_ID", item.getId());
+            intent.putExtra("ALARM_TIME", item.getTime());
+            intent.putExtra("DAY_PART", item.getDayPart());
+            intent.putStringArrayListExtra("DAYS", item.getDays());
+            intent.putExtra("METHOD", item.getMethod());
+            intent.putExtra("RINGTONE", item.getSound());
+            intent.putExtra("DAILY_CHALLENGE", item.isDailyChallenge());
+            intent.putExtra("IS_ENABLED", item.isEnabled());
+            startActivity(intent);
         });
 
 
@@ -140,7 +148,12 @@ public class activity_alarms_screen extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        updateNextAlarmLabel();
+        if (dbHelper != null && alarmItem != null && adapter != null) {
+            alarmItem.clear();
+            alarmItem.addAll(dbHelper.getAllAlarms());
+            adapter.notifyDataSetChanged();
+            updateNextAlarmLabel();
+        }
     }
 
     //to cancel deleted alarm

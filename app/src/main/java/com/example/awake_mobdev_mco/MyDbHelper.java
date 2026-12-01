@@ -63,6 +63,20 @@ public class MyDbHelper extends SQLiteOpenHelper {
         return id;
     }
 
+    public synchronized int updateAlarm(alarm item) {
+        SQLiteDatabase db = this.getWritableDatabase();
+        ContentValues values = new ContentValues();
+        values.put("time", item.getTime());
+        values.put("dayPart", item.getDayPart());
+        values.put("days", item.getDaysAsString());
+        values.put("method", item.getMethod());
+        values.put("isDailyChallenge", item.isDailyChallenge() ? 1 : 0);
+        values.put("ringtone", item.getSound());
+        values.put("isEnabled", item.isEnabled() ? 1 : 0);
+
+        return db.update("alarms_tbl", values, "alarmID = ?", new String[]{String.valueOf(item.getId())});
+    }
+
     public void deleteAlarm(long id) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("alarms_tbl", "alarmID = ?", new String[]{String.valueOf(id)});
