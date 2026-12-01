@@ -315,7 +315,7 @@ public class activity_daily_walk extends AppCompatActivity
                 Toast.makeText(
                         this,
                         "Physical activity permission is required.",
-                        Toast.LENGTH_LONG
+                           Toast.LENGTH_LONG
                 ).show();
             }
         }

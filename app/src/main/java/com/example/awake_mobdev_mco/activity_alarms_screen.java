@@ -1,14 +1,21 @@
 package com.example.awake_mobdev_mco;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -19,8 +26,9 @@ import java.util.Arrays;
 
 public class activity_alarms_screen extends AppCompatActivity {
 
-    private final ActivityResultLauncher<Intent> addAlarmLauncher =
-            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+    private final ActivityResultLauncher<Intent> addAlarmLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
                 if (result.getResultCode() == RESULT_OK) {
                     refreshList();
                 }
@@ -64,34 +72,18 @@ public class activity_alarms_screen extends AppCompatActivity {
         adapter.setOnAlarmToggledListener(() -> updateNextAlarmLabel());
 
 
-
-
-
-
-
-        //CHANGE TO EDIT ALARM FEATURE
+        //Change alarm
         adapter.setOnItemClickListener((item, position) -> {
-            Intent intent = new Intent(activity_alarms_screen.this, activity_alarm_ringing.class);
-
-            startActivity(intent);
+            Intent intent = new Intent(activity_alarms_screen.this, SetAlarm.class);
+            intent.putExtra("alarm_id", item.getId());
+            addAlarmLauncher.launch(intent);
         });
 
 
-
+        //add alarm
         addAlarm.setOnClickListener(v ->
                 addAlarmLauncher.launch(
                         new Intent(activity_alarms_screen.this, SetAlarm.class)));
-
-
-
-
-
-
-
-
-
-
-
 
         //ON CLICK LISTENERS FOR NAVIGATION BAR
         todayBtn.setOnClickListener(v -> {
@@ -105,7 +97,28 @@ public class activity_alarms_screen extends AppCompatActivity {
         });
 
 
+        ItemTouchHelper.SimpleCallback swipeCallback = new ItemTouchHelper.SimpleCallback(0,ItemTouchHelper.LEFT) {
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView,
+                                  @NonNull RecyclerView.ViewHolder viewHolder,
+                                  @NonNull RecyclerView.ViewHolder target) {
+                return false; //disregard attempts to reorder list
+            }
 
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                int position = viewHolder.getBindingAdapterPosition();
+                alarm removed = alarmItem.get(position);
+
+                dbHelper.deleteAlarm(removed.getId());
+                cancelScheduledAlarm(removed.getId());
+
+                alarmItem.remove(position);
+                adapter.notifyItemRemoved(position);
+                updateNextAlarmLabel();
+            }
+        };
+        new ItemTouchHelper(swipeCallback).attachToRecyclerView(alarms);
     }
 
     private void updateNextAlarmLabel() {
@@ -128,5 +141,19 @@ public class activity_alarms_screen extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updateNextAlarmLabel();
+    }
+
+    //to cancel deleted alarm
+    private void cancelScheduledAlarm(long alarmID){
+        AlarmManager alarmManager = (AlarmManager) getSystemService(Context.ALARM_SERVICE);
+        Intent receiverIntent = new Intent(this, AlarmReceiver.class);
+        PendingIntent pendingAlarm = PendingIntent.getBroadcast(this, (int) alarmID, receiverIntent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+
+        if(pendingAlarm != null){
+            alarmManager.cancel(pendingAlarm);
+            pendingAlarm.cancel();
+        }
+
     }
 }

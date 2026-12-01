@@ -63,6 +63,13 @@ public class MyDbHelper extends SQLiteOpenHelper {
         return id;
     }
 
+    public void deleteAlarm(long id) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("alarms_tbl", "alarmID = ?", new String[]{String.valueOf(id)});
+    }
+
+
+
     public synchronized ArrayList<alarm> getAllAlarms() {
         ArrayList<alarm> list = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM alarms_tbl ORDER BY alarmID DESC", null)) {
