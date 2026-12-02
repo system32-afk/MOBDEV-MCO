@@ -1,5 +1,6 @@
 package com.example.awake_mobdev_mco;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.Button;
@@ -14,13 +15,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import org.w3c.dom.Text;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class DailyMath extends AppCompatActivity {
+public class activity_daily_math extends AppCompatActivity {
 
     private List<mathProblem> problemList;
     private TextView probNumTv;
@@ -39,6 +38,10 @@ public class DailyMath extends AppCompatActivity {
         }
 
     }
+
+    private boolean isComplete = false;
+    MyDbHelper dbHelper = new MyDbHelper(this);
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -61,7 +64,7 @@ public class DailyMath extends AppCompatActivity {
 
         problemList = new ArrayList<>();
         problemList.add(new mathProblem("12 * 12 + 64",208));
-        problemList.add(new mathProblem("15 × 4 - 10",60));
+        problemList.add(new mathProblem("15 × 4 - 10",50));
         problemList.add(new mathProblem("9 × 9 - 14",67));
         problemList.add(new mathProblem("120 ÷ 4 + 15", 45));
         problemList.add(new mathProblem("90 ÷ 3 + 20", 50));
@@ -96,10 +99,12 @@ public class DailyMath extends AppCompatActivity {
                         if (questionIndex < problemList.size()){
                             loadCurrentQuestion(problemTv, answerField);
                             Toast.makeText(this, "Correct!", Toast.LENGTH_SHORT).show();
-                        }
-                        else{
-                            Toast.makeText(this, "You have answered all the questions!", Toast.LENGTH_SHORT).show();
-                            finish();
+                        }else {
+
+                            MyDbHelper.getInstance(this).recordChallenge("MATH");
+
+                            Intent intent = new Intent (activity_daily_math.this, activity_shake_challenge.class);
+                            startActivity(intent);
                         }
                     } else{
                         Toast.makeText(this, "Incorrect! Try again.", Toast.LENGTH_SHORT).show();
@@ -135,7 +140,18 @@ public class DailyMath extends AppCompatActivity {
             }
         }else {
             Toast.makeText(this, "You have answered all the questions!", Toast.LENGTH_SHORT).show();
+            completeChallenge();
         }
+    }
+    private void completeChallenge(){
+        isComplete = true;
+        dbHelper.recordChallenge("MATH"); //RECORD TO DATABASE
+        dbHelper.logChallengeCompletions();
+
+        Intent intent = new Intent(activity_daily_math.this, activity_shake_challenge.class);
+
+        startActivity(intent);
+        finish();
     }
 
 }

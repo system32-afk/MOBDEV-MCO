@@ -51,6 +51,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.3.2")
     // CameraX View class (contains PreviewView)
     implementation("androidx.camera:camera-view:1.3.2")
+    implementation("com.google.mediapipe:tasks-vision:0.10.14")
+
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
