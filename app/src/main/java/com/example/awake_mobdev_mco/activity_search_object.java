@@ -1,17 +1,20 @@
 package com.example.awake_mobdev_mco;
 
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.RectF;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.content.Intent;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
@@ -33,18 +36,12 @@ import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector;
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetectorResult;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import android.os.Handler;
-import android.os.Looper;
-
-
 
 public class activity_search_object extends AppCompatActivity {
 
@@ -54,15 +51,15 @@ public class activity_search_object extends AppCompatActivity {
     private static final String TABLE_LABEL = "dining table";
 
     private static final List<String> ITEMS = Arrays.asList(
-        "book",
-        "bottle",
-        "cup",
-        "cell phone",
-        "laptop",
-        "keyboard",
-        "mouse",
-        "clock",
-        "scissors"
+            "book",
+            "bottle",
+            "cup",
+            "cell phone",
+            "laptop",
+            "keyboard",
+            "mouse",
+            "clock",
+            "scissors"
     );
 
     private volatile String target;
@@ -82,12 +79,19 @@ public class activity_search_object extends AppCompatActivity {
 
     private volatile String lastStatus = "Starting camera...";
 
+    private long alarmId = -1;
+    private boolean fromAlarm = false;
+    private boolean isDailyChallenge = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-
         super.onCreate(savedInstanceState);
-    Log.d(TAG, "onCreate reached");
-    setContentView(R.layout.activity_search_object);
+        Log.d(TAG, "onCreate reached");
+        setContentView(R.layout.activity_search_object);
+
+        alarmId = getIntent().getLongExtra("ALARM_ID", -1);
+        fromAlarm = getIntent().getBooleanExtra("FROM_ALARM", false);
+        isDailyChallenge = getIntent().getBooleanExtra("DAILY_CHALLENGE", false);
 
         cameraPreview = findViewById(R.id.cameraPreview);
         overlay = findViewById(R.id.overlay);
@@ -100,13 +104,34 @@ public class activity_search_object extends AppCompatActivity {
         setupDetector();
         pickNewTarget();
 
+        // Prevent backing out of object detection if launched from a ringing alarm
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (!fromAlarm) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            }
+        });
+
         takePicBtn.setOnClickListener(v -> {
             if (targetFound) {
                 takePicBtn.setEnabled(false);
+
+                // Stop alarm audio, vibration, and notification upon successful object detection
+                AlarmAlertController.stopAlert(this, (int) alarmId);
+
                 Toast.makeText(this, "Found the " + target + "!", Toast.LENGTH_SHORT).show();
 
                 handler.postDelayed(() -> {
-                    startActivity(new Intent(this, activity_daily_math.class));
+                    Intent nextIntent;
+                    if (!fromAlarm || isDailyChallenge) {
+                        nextIntent = new Intent(this, activity_daily_math.class);
+                    } else {
+                        nextIntent = new Intent(this, activity_today.class);
+                    }
+                    startActivity(nextIntent);
                     finish();
                 }, 750);
             } else {
@@ -204,7 +229,6 @@ public class activity_search_object extends AppCompatActivity {
             List<SearchObjectOverlay.Box> boxes = new ArrayList<>();
             String topLabel = null;
             boolean foundTarget = false;
-
 
             for (Detection detection : result.detections()) {
                 Category category = detection.categories().get(0);

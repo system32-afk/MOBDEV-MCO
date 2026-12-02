@@ -2,82 +2,76 @@ package com.example.awake_mobdev_mco;
 
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
-import android.app.NotificationManager;
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.media.Ringtone;
-import android.media.RingtoneManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.widget.Button;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class activity_alarm_ringing extends AppCompatActivity {
 
     private Button btnStopAlarm;
     private ObjectAnimator pulseAnimator;
-    private Ringtone ringtone;
-    private Vibrator vibrator;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Forcefully wake screen & show over lock screen
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+            KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            if (keyguardManager != null) {
+                keyguardManager.requestDismissKeyguard(this, null);
+            }
+        } else {
+            getWindow().addFlags(
+                    WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+                            WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD |
+                            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            );
+        }
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
         setContentView(R.layout.activity_alarm_ringing);
+
+        // Read extras & start shared audio/vibration alert
+        long alarmId = getIntent().getLongExtra("ALARM_ID", -1);
+        String method = getIntent().getStringExtra("METHOD");
+        boolean isDailyChallenge = getIntent().getBooleanExtra("DAILY_CHALLENGE", false);
+        if (method == null) {
+            method = "Both";
+        }
+        AlarmAlertController.startAlert(this, method);
 
         btnStopAlarm = findViewById(R.id.btnStopAlarm);
         btnStopAlarm.setOnClickListener(v -> {
-            startActivity(new Intent(activity_alarm_ringing.this, activity_search_object.class));
+            Intent intent = new Intent(activity_alarm_ringing.this, activity_search_object.class);
+            intent.putExtra("ALARM_ID", alarmId);
+            intent.putExtra("FROM_ALARM", true);
+            intent.putExtra("DAILY_CHALLENGE", isDailyChallenge);
+            startActivity(intent);
+            finish(); // Sound & vibration continue via AlarmAlertController until object detection succeeds
         });
 
         View orangeCircle = findViewById(R.id.orangeCircle);
         pulseAnimator = createPulse(orangeCircle);
-    }
 
-    private void startAlarmAlert(String method) {
-        // Trigger Audio
-        if ("Audio".equals(method) || "Both".equals(method)) {
-            Uri alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (alarmUri == null) {
-                alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        // Block back button so user cannot dismiss the ringing screen without completing object detection
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // Intentionally disabled while alarm is ringing
             }
-            ringtone = RingtoneManager.getRingtone(this, alarmUri);
-            if (ringtone != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    ringtone.setLooping(true);
-                }
-                ringtone.play();
-            }
-        }
-        if ("Vibration".equals(method) || "Both".equals(method)) {
-            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (vibrator != null) {
-                long[] pattern = {0, 800, 500}; // wait 0ms, vibrate 800ms, pause 500ms
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
-                } else {
-                    vibrator.vibrate(pattern, 0);
-                }
-            }
-        }
-    }
-
-    private void stopAlarmAlert(int notificationId){
-        if (ringtone != null && ringtone.isPlaying()){
-            ringtone.stop();
-        }
-        if (vibrator != null){
-            vibrator.cancel();
-        }
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm!=null){
-            nm.cancel(notificationId);
-        }
+        });
     }
 
     // Grows and shrinks the circle forever, going back and forth
@@ -96,12 +90,16 @@ public class activity_alarm_ringing extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        pulseAnimator.start();
+        if (pulseAnimator != null) {
+            pulseAnimator.start();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        pulseAnimator.cancel();
+        if (pulseAnimator != null) {
+            pulseAnimator.cancel();
+        }
     }
 }
