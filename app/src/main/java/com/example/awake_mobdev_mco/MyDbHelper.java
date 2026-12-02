@@ -19,6 +19,8 @@ import java.util.Set;
 
 public class MyDbHelper extends SQLiteOpenHelper {
     public static MyDbHelper instance = null;
+    private static final java.util.Set<String> STAT_COLUMNS = new java.util.HashSet<>(
+            java.util.Arrays.asList("steps", "shakes", "problemsSolved"));
 
     public MyDbHelper(Context context) {
         super(context, DbReferences.DATABASE_NAME, null, DbReferences.DATABASE_VERSION);
@@ -26,18 +28,109 @@ public class MyDbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase sqLiteDatabase) {
-
         sqLiteDatabase.execSQL(DbReferences.CREATE_CHALLENGE_COMPLETION_TABLE);
         sqLiteDatabase.execSQL(DbReferences.CREATE_ALARMS_TABLE);
+        sqLiteDatabase.execSQL(DbReferences.CREATE_DAILY_STATS_TABLE);
+    }
 
+    // Uncomment this to test out the dummy data for badges
+    /*
+    public synchronized void seedDummyBadgeData() {
+        // Skip if already seeded, so repeated runs don't add duplicate rows
+        if (isChallengeCompleted("MATH", dayOffset(-2))) return;
+
+        SQLiteDatabase db = getWritableDatabase();
+
+        // Completed challenges on 3 consecutive days (streak of 3)
+        for (int i = -2; i <= 0; i++) {
+            ContentValues values = new ContentValues();
+            values.put("challengeType", "MATH");
+            values.put("epoch", System.currentTimeMillis());
+            values.put("day", dayOffset(i));
+            db.insert(DbReferences.TABLE_CHALLENGE_COMPLETION, null, values);
+        }
+
+        // Today's stats
+        addToDailyStat("steps", 6000);
+        addToDailyStat("shakes", 120);
+        addToDailyStat("problemsSolved", 20);
+    }
+    */
+
+    private String dayOffset(int days) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.add(Calendar.DAY_OF_YEAR, days);
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.getTime());
     }
 
     // Called when a new version of the DB is present; hence, an "upgrade" to a newer version
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        db.execSQL("DROP TABLE IF EXISTS " + DbReferences.TABLE_CHALLENGE_COMPLETION);
-        db.execSQL("DROP TABLE IF EXISTS alarms_tbl");
-        onCreate(db);
+        onCreate(db); // all CREATE statements use IF NOT EXISTS, so no data is lost
+    }
+
+    // Adds to today's total for one stat ("steps", "shakes", or "problemsSolved")
+    public synchronized void addToDailyStat(String column, int amount) {
+        checkStatColumn(column);
+        String day = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        SQLiteDatabase db = getWritableDatabase();
+        db.execSQL("INSERT OR IGNORE INTO " + DbReferences.TABLE_DAILY_STATS + " (day) VALUES (?)",
+                new Object[]{day});
+        db.execSQL("UPDATE " + DbReferences.TABLE_DAILY_STATS + " SET " + column + " = " + column + " + ? WHERE day = ?",
+                new Object[]{amount, day});
+    }
+
+    // Highest value for one stat on any single day (e.g. most steps in a day)
+    public synchronized int getMaxDailyValue(String column) {
+        checkStatColumn(column);
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(MAX(" + column + "), 0) FROM " + DbReferences.TABLE_DAILY_STATS, null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    // Total of one stat across all days (e.g. all shakes ever)
+    public synchronized int getTotalDailyValue(String column) {
+        checkStatColumn(column);
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(SUM(" + column + "), 0) FROM " + DbReferences.TABLE_DAILY_STATS, null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    // Longest run of consecutive days with at least one completed challenge
+    public synchronized int getLongestStreak() {
+        int best = 0;
+        int run = 0;
+        long previous = Long.MIN_VALUE;
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT day FROM " + DbReferences.TABLE_CHALLENGE_COMPLETION + " ORDER BY day ASC", null)) {
+            while (c.moveToNext()) {
+                long index = dayIndex(c.getString(0));
+                if (index < 0) continue;
+                run = (index == previous + 1) ? run + 1 : 1;
+                best = Math.max(best, run);
+                previous = index;
+            }
+        }
+        return best;
+    }
+
+    // Converts "yyyy-MM-dd" into a day number so consecutive days differ by 1
+    private long dayIndex(String day) {
+        try {
+            long millis = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day).getTime();
+            // Add 12 hours so daylight saving changes don't shift the result
+            return (millis + 12L * 60 * 60 * 1000) / (24L * 60 * 60 * 1000);
+        } catch (ParseException e) {
+            return -1;
+        }
+    }
+
+    private void checkStatColumn(String column) {
+        if (!STAT_COLUMNS.contains(column)) {
+            throw new IllegalArgumentException("Unknown stat: " + column);
+        }
     }
 
     public static synchronized MyDbHelper getInstance(Context context) {
@@ -222,7 +315,7 @@ public class MyDbHelper extends SQLiteOpenHelper {
         }
     }
     private final class DbReferences {
-        public static final int DATABASE_VERSION = 3;
+        public static final int DATABASE_VERSION = 4;
         public static final String DATABASE_NAME = "awake_db.db";
 //    public static final String CREATE_TABLE_STATEMENT =
 //
@@ -287,6 +380,16 @@ public class MyDbHelper extends SQLiteOpenHelper {
                         "challengeType TEXT NOT NULL, " +
                         "epoch INTEGER NOT NULL, " +
                         "day TEXT NOT NULL)";
+
+        private static final String TABLE_DAILY_STATS = "daily_stats_tbl";
+
+        private static final String CREATE_DAILY_STATS_TABLE =
+                "CREATE TABLE IF NOT EXISTS " + TABLE_DAILY_STATS + " (" +
+                        "day TEXT PRIMARY KEY, " +
+                        "steps INTEGER NOT NULL DEFAULT 0, " +
+                        "shakes INTEGER NOT NULL DEFAULT 0, " +
+                        "problemsSolved INTEGER NOT NULL DEFAULT 0)";
+
 //        private static final String DROP_TABLE_STATEMENT =
 //                "DROP TABLE IF EXISTS " + TABLE_NAME;
 
